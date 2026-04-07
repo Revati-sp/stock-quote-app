@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Quote Lookup</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    /* ── Header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    .header .logo {
+      font-size: 2.4rem;
+      margin-bottom: 6px;
+    }
+    .header h1 {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+    .header p {
+      color: #a0a0c0;
+      font-size: 0.92rem;
+      margin-top: 6px;
+    }
+
+    /* ── Search card ── */
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 28px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+    }
+    .search-row input {
+      flex: 1;
+      padding: 14px 18px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 1rem;
+      outline: none;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      transition: border-color 0.2s;
+    }
+    .search-row input::placeholder { text-transform: none; letter-spacing: normal; color: #6b6b8a; }
+    .search-row input:focus { border-color: #7c6af7; }
+
+    .search-row button {
+      padding: 14px 22px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #7c6af7, #5b5bd6);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .search-row button:hover { opacity: 0.88; }
+    .search-row button:active { transform: scale(0.97); }
+    .search-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* quick-pick chips */
+    .quick-picks {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .chip {
+      padding: 5px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.06);
+      color: #c0c0e0;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .chip:hover { background: rgba(124, 106, 247, 0.25); color: #fff; border-color: #7c6af7; }
+
+    /* ── Result area ── */
+    #result { margin-top: 24px; }
+
+    /* spinner */
+    .spinner-wrap {
+      display: flex;
+      justify-content: center;
+      padding: 24px 0;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(255,255,255,0.12);
+      border-top-color: #7c6af7;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* error banner */
+    .error-box {
+      background: rgba(255, 80, 80, 0.12);
+      border: 1px solid rgba(255, 100, 100, 0.35);
+      border-radius: 12px;
+      padding: 16px 18px;
+      color: #ff8080;
+      font-size: 0.93rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .error-box .icon { font-size: 1.2rem; }
+
+    /* quote result card */
+    .quote-card {
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .quote-header {
+      padding: 20px 22px 16px;
+      background: rgba(255,255,255,0.05);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+    }
+    .quote-header .symbol-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      background: linear-gradient(135deg, #7c6af7, #5b5bd6);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+    }
+    .company-name {
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 6px;
+    }
+    .fetched-at {
+      font-size: 0.78rem;
+      color: #7070a0;
+      margin-top: 4px;
+    }
+
+    .quote-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+    .stat {
+      padding: 18px 20px;
+      border-right: 1px solid rgba(255,255,255,0.07);
+    }
+    .stat:last-child { border-right: none; }
+    .stat .label {
+      font-size: 0.72rem;
+      color: #7070a0;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+    .stat .value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #fff;
+    }
+    .stat .value.positive { color: #4ade80; }
+    .stat .value.negative { color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">📈</div>
+      <h1>Stock Quote Lookup</h1>
+      <p>Real-time data powered by Yahoo Finance</p>
+    </div>
+
+    <div class="card">
+      <div class="search-row">
+        <input
+          type="text"
+          id="symbolInput"
+          placeholder="Enter stock symbol (e.g. AAPL)"
+          maxlength="10"
+          autocomplete="off"
+        />
+        <button id="searchBtn" onclick="lookupStock()">Get Quote</button>
+      </div>
+
+      <div class="quick-picks">
+        <span class="chip" onclick="quickPick('AAPL')">AAPL</span>
+        <span class="chip" onclick="quickPick('GOOGL')">GOOGL</span>
+        <span class="chip" onclick="quickPick('MSFT')">MSFT</span>
+        <span class="chip" onclick="quickPick('TSLA')">TSLA</span>
+        <span class="chip" onclick="quickPick('AMZN')">AMZN</span>
+        <span class="chip" onclick="quickPick('NVDA')">NVDA</span>
+      </div>
+
+      <div id="result"></div>
+    </div>
+  </div>
+
+  <script>
+    const input = document.getElementById('symbolInput');
+    const btn   = document.getElementById('searchBtn');
+    const result = document.getElementById('result');
+
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') lookupStock();
+    });
+
+    function quickPick(symbol) {
+      input.value = symbol;
+      lookupStock();
+    }
+
+    function setLoading(on) {
+      btn.disabled = on;
+      btn.textContent = on ? 'Loading…' : 'Get Quote';
+    }
+
+    function showSpinner() {
+      result.innerHTML = `<div class="spinner-wrap"><div class="spinner"></div></div>`;
+    }
+
+    function showError(msg) {
+      result.innerHTML = `
+        <div class="error-box">
+          <span class="icon">⚠️</span>
+          <span>${msg}</span>
+        </div>`;
+    }
+
+    function showQuote(q) {
+      const changeClass   = q.is_positive ? 'positive' : 'negative';
+      const arrow         = q.is_positive ? '▲' : '▼';
+      result.innerHTML = `
+        <div class="quote-card">
+          <div class="quote-header">
+            <div class="symbol-row">
+              <span class="badge">${q.symbol}</span>
+            </div>
+            <div class="company-name">${q.company_name}</div>
+            <div class="fetched-at">As of ${q.fetched_at}</div>
+          </div>
+          <div class="quote-body">
+            <div class="stat">
+              <div class="label">Price (USD)</div>
+              <div class="value">$${q.stock_price}</div>
+            </div>
+            <div class="stat">
+              <div class="label">Change</div>
+              <div class="value ${changeClass}">${arrow} ${q.value_change}</div>
+            </div>
+            <div class="stat">
+              <div class="label">% Change</div>
+              <div class="value ${changeClass}">${arrow} ${q.percent_change}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function lookupStock() {
+      const symbol = input.value.trim();
+      if (!symbol) {
+        showError('Please enter a stock symbol.');
+        return;
+      }
+
+      setLoading(true);
+      showSpinner();
+
+      try {
+        const res  = await fetch(`/quote?symbol=${encodeURIComponent(symbol)}`);
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          showError(data.error || 'Failed to retrieve stock data.');
+        } else {
+          showQuote(data);
+        }
+      } catch (err) {
+        showError('Network error. Please check your connection and try again.');
+      } finally {
+        setLoading(false);
+      }
+    }
+  </script>
+</body>
+</html>
